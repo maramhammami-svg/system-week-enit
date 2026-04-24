@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartLeaf — Détection Maladies</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:#0a0f0a; --surface:#111811; --card:#161e16; --border:#1e2e1e;
+            --green:#4ade80; --green2:#22c55e; --orange:#fb923c; --red:#f87171;
+            --text:#e8f5e8; --muted:#6b8f6b;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; }
+        body::before { content:''; position:fixed; inset:0; background:radial-gradient(ellipse 80% 50% at 20% 20%,rgba(74,222,128,.04) 0%,transparent 60%),radial-gradient(ellipse 60% 40% at 80% 80%,rgba(34,197,94,.03) 0%,transparent 60%); pointer-events:none; z-index:0; }
+        .container { max-width:900px; margin:0 auto; padding:0 24px; position:relative; z-index:1; }
+        header { padding:48px 0 32px; text-align:center; border-bottom:1px solid var(--border); margin-bottom:48px; }
+        .logo-icon { width:52px; height:52px; background:linear-gradient(135deg,#4ade80,#16a34a); border-radius:14px; display:inline-flex; align-items:center; justify-content:center; font-size:26px; box-shadow:0 0 30px rgba(74,222,128,.3); margin-bottom:12px; }
+        h1 { font-family:'Playfair Display',serif; font-size:clamp(2rem,5vw,3rem); font-weight:900; background:linear-gradient(135deg,#4ade80,#a3e635); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+        .subtitle { color:var(--muted); font-size:.95rem; margin-top:8px; }
+        .status-badge { display:inline-flex; align-items:center; gap:6px; margin-top:16px; padding:6px 14px; border-radius:100px; font-size:.8rem; font-weight:500; }
+        .status-ok { background:rgba(74,222,128,.1); color:#4ade80; border:1px solid rgba(74,222,128,.2); }
+        .status-err { background:rgba(248,113,113,.1); color:#f87171; border:1px solid rgba(248,113,113,.2); }
+        .dot { width:7px; height:7px; border-radius:50%; }
+        .dot-green { background:#4ade80; animation:pulse 2s infinite; }
+        .dot-red { background:#f87171; }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+        .drop-zone { border:2px dashed var(--border); border-radius:20px; padding:56px 32px; text-align:center; cursor:pointer; transition:all .3s; background:var(--card); }
+        .drop-zone:hover,.drop-zone.dragover { border-color:var(--green); background:#0f1a0f; }
+        .drop-icon { font-size:52px; display:block; margin-bottom:16px; }
+        .drop-title { font-family:'Playfair Display',serif; font-size:1.3rem; margin-bottom:8px; }
+        .drop-sub { color:var(--muted); font-size:.9rem; }
+        .drop-sub span { color:var(--green); font-weight:500; }
+        .formats { display:flex; justify-content:center; gap:8px; margin-top:16px; flex-wrap:wrap; }
+        .fmt-tag { padding:3px 10px; background:var(--surface); border:1px solid var(--border); border-radius:6px; font-size:.75rem; color:var(--muted); }
+        #file-input { display:none; }
+        .preview-box { display:none; margin-top:16px; border-radius:14px; border:1px solid var(--border); background:var(--card); padding:14px 18px; align-items:center; gap:14px; }
+        .preview-box img { width:72px; height:72px; object-fit:cover; border-radius:10px; }
+        .preview-info { flex:1; }
+        .preview-name { font-weight:500; font-size:.9rem; }
+        .preview-size { color:var(--muted); font-size:.78rem; margin-top:2px; }
+        .remove-btn { background:none; border:1px solid var(--border); color:var(--muted); padding:5px 12px; border-radius:8px; cursor:pointer; font-size:.8rem; transition:all .2s; }
+        .remove-btn:hover { border-color:var(--red); color:var(--red); }
+        .btn-predict { width:100%; padding:16px; background:linear-gradient(135deg,#16a34a,#4ade80); border:none; border-radius:14px; color:#0a0f0a; font-family:'DM Sans',sans-serif; font-size:1rem; font-weight:700; cursor:pointer; margin-top:14px; transition:all .3s; display:none; }
+        .btn-predict:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(74,222,128,.3); }
+        .btn-predict:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+        .loading { display:none; text-align:center; padding:48px; }
+        .spinner { width:44px; height:44px; border:3px solid var(--border); border-top-color:var(--green); border-radius:50%; animation:spin .8s linear infinite; margin:0 auto 14px; }
+        @keyframes spin { to{transform:rotate(360deg)} }
+        .loading p { color:var(--muted); }
+        .error-box { display:none; background:rgba(248,113,113,.08); border:1px solid rgba(248,113,113,.2); border-radius:14px; padding:18px 22px; color:#f87171; margin-top:14px; font-size:.9rem; }
+        #result { display:none; margin-bottom:40px; }
+        .result-card { background:var(--card); border:1px solid var(--border); border-radius:20px; overflow:hidden; animation:slideUp .4s ease; }
+        @keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+        .result-header { padding:28px 32px; display:flex; align-items:center; gap:20px; border-bottom:1px solid var(--border); }
+        .result-image { width:90px; height:90px; object-fit:cover; border-radius:12px; border:2px solid var(--border); flex-shrink:0; }
+        .result-main { flex:1; }
+        .result-label { font-size:.72rem; text-transform:uppercase; letter-spacing:2px; color:var(--muted); margin-bottom:6px; }
+        .result-classe { font-family:'Playfair Display',serif; font-size:2rem; font-weight:900; margin-bottom:4px; }
+        .result-confiance { font-size:.88rem; color:var(--muted); }
+        .result-icon { font-size:44px; }
+        .result-body { padding:24px 32px; }
+        .result-desc { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 20px; margin-bottom:24px; }
+        .result-desc p { color:var(--muted); font-size:.88rem; line-height:1.6; }
+        .result-desc p+p { margin-top:8px; }
+        .result-desc strong { color:var(--text); }
+        .prob-title { font-size:.75rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); margin-bottom:16px; }
+        .prob-item { margin-bottom:14px; }
+        .prob-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+        .prob-name { font-size:.88rem; font-weight:500; }
+        .prob-val { font-size:.85rem; font-weight:700; }
+        .prob-bar-bg { height:8px; background:var(--surface); border-radius:100px; overflow:hidden; }
+        .prob-bar-fill { height:100%; border-radius:100px; transition:width .8s cubic-bezier(.4,0,.2,1); width:0%; }
+        .classes-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:40px 0; }
+        .class-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; text-align:center; transition:border-color .2s; }
+        .class-card:hover { border-color:var(--green); }
+        .class-emoji { font-size:28px; margin-bottom:8px; }
+        .class-name { font-family:'Playfair Display',serif; font-size:1rem; margin-bottom:6px; }
+        .class-desc { font-size:.76rem; color:var(--muted); line-height:1.5; }
+        footer { text-align:center; padding:28px 0; border-top:1px solid var(--border); color:var(--muted); font-size:.78rem; margin-top:0; }
+        @media(max-width:600px){ .classes-grid{grid-template-columns:1fr} .result-header{flex-direction:column;text-align:center} }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="logo-icon">🌿</div>
+        <h1>SmartLeaf</h1>
+        <p class="subtitle">Détection intelligente des maladies de feuilles par CNN</p>
+        {% if model_status == "chargé" %}
+        <div class="status-badge status-ok"><div class="dot dot-green"></div>Modèle CNN chargé et prêt</div>
+        {% else %}
+        <div class="status-badge status-err"><div class="dot dot-red"></div>Modèle introuvable — vérifie MODEL_PATH dans app.py</div>
+        {% endif %}
+    </header>
+
+    <div style="margin-bottom:32px">
+        <div class="drop-zone" id="drop-zone">
+            <span class="drop-icon">🍃</span>
+            <p class="drop-title">Dépose une image de feuille ici</p>
+            <p class="drop-sub">ou <span>clique pour sélectionner</span> un fichier</p>
+            <div class="formats">
+                <span class="fmt-tag">JPG</span><span class="fmt-tag">JPEG</span>
+                <span class="fmt-tag">PNG</span><span class="fmt-tag">BMP</span>
+            </div>
+        </div>
+        <input type="file" id="file-input" accept=".jpg,.jpeg,.png,.bmp">
+        <div class="preview-box" id="preview-box">
+            <img id="preview-img" src="" alt="preview">
+            <div class="preview-info">
+                <div class="preview-name" id="preview-name"></div>
+                <div class="preview-size" id="preview-size"></div>
+            </div>
+            <button class="remove-btn" onclick="removeFile()">✕ Supprimer</button>
+        </div>
+        <button class="btn-predict" id="btn-predict" onclick="predict()">🔍 Analyser la feuille</button>
+    </div>
+
+    <div class="loading" id="loading"><div class="spinner"></div><p>Analyse en cours...</p></div>
+    <div class="error-box" id="error-box"></div>
+
+    <div id="result">
+        <div class="result-card">
+            <div class="result-header">
+                <img id="res-image" src="" alt="feuille" class="result-image">
+                <div class="result-main">
+                    <div class="result-label">Diagnostic CNN</div>
+                    <div class="result-classe" id="res-classe"></div>
+                    <div class="result-confiance" id="res-confiance"></div>
+                </div>
+                <div class="result-icon" id="res-icon"></div>
+            </div>
+            <div class="result-body">
+                <div class="result-desc">
+                    <p id="res-description"></p>
+                    <p><strong>Conseil :</strong> <span id="res-conseil"></span></p>
+                </div>
+                <div class="prob-title">Probabilités par classe</div>
+                <div class="prob-item">
+                    <div class="prob-row"><span class="prob-name">🌿 Healthy</span><span class="prob-val" id="prob-healthy">0%</span></div>
+                    <div class="prob-bar-bg"><div class="prob-bar-fill" id="bar-healthy" style="background:#4ade80"></div></div>
+                </div>
+                <div class="prob-item">
+                    <div class="prob-row"><span class="prob-name">🍂 Powdery</span><span class="prob-val" id="prob-powdery">0%</span></div>
+                    <div class="prob-bar-bg"><div class="prob-bar-fill" id="bar-powdery" style="background:#fb923c"></div></div>
+                </div>
+                <div class="prob-item">
+                    <div class="prob-row"><span class="prob-name">🔴 Rust</span><span class="prob-val" id="prob-rust">0%</span></div>
+                    <div class="prob-bar-bg"><div class="prob-bar-fill" id="bar-rust" style="background:#f87171"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="classes-grid">
+        <div class="class-card"><div class="class-emoji">🌿</div><div class="class-name">Healthy</div><div class="class-desc">Feuille saine, sans signe de maladie visible.</div></div>
+        <div class="class-card"><div class="class-emoji">🍂</div><div class="class-name">Powdery Mildew</div><div class="class-desc">Oïdium — dépôt poudreux blanc sur les feuilles.</div></div>
+        <div class="class-card"><div class="class-emoji">🔴</div><div class="class-name">Rust</div><div class="class-desc">Rouille — pustules orangées sur les feuilles.</div></div>
+    </div>
+
+    <footer>SmartLeaf &nbsp;·&nbsp; SmartLeaf Disease Detection &nbsp;·&nbsp; Mouadh DABAGHI</footer>
+</div>
+
+<script>
+const dropZone=document.getElementById('drop-zone'),fileInput=document.getElementById('file-input'),btnPredict=document.getElementById('btn-predict'),previewBox=document.getElementById('preview-box');
+let selectedFile=null;
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover')});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0])});
+fileInput.addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0])});
+function handleFile(file){selectedFile=file;const r=new FileReader();r.onload=e=>{document.getElementById('preview-img').src=e.target.result;document.getElementById('preview-name').textContent=file.name;document.getElementById('preview-size').textContent=(file.size/1024).toFixed(1)+' KB';previewBox.style.display='flex';btnPredict.style.display='block';document.getElementById('result').style.display='none';document.getElementById('error-box').style.display='none'};r.readAsDataURL(file)}
+function removeFile(){selectedFile=null;fileInput.value='';previewBox.style.display='none';btnPredict.style.display='none';document.getElementById('result').style.display='none';document.getElementById('error-box').style.display='none'}
+async function predict(){if(!selectedFile)return;btnPredict.disabled=true;btnPredict.textContent='⏳ Analyse...';document.getElementById('loading').style.display='block';document.getElementById('result').style.display='none';document.getElementById('error-box').style.display='none';const fd=new FormData();fd.append('image',selectedFile);try{const res=await fetch('/predict',{method:'POST',body:fd});const data=await res.json();document.getElementById('loading').style.display='none';if(data.error){showError(data.error);return}showResult(data)}catch(e){document.getElementById('loading').style.display='none';showError('Erreur de connexion avec le serveur Flask.')}finally{btnPredict.disabled=false;btnPredict.textContent='🔍 Analyser la feuille'}}
+function showResult(d){document.getElementById('res-image').src=d.image_b64;document.getElementById('res-classe').textContent=d.classe;document.getElementById('res-classe').style.color=d.info.color;document.getElementById('res-confiance').textContent='Confiance : '+d.confiance.toFixed(1)+'%';document.getElementById('res-icon').textContent=d.info.icon;document.getElementById('res-description').textContent=d.info.description;document.getElementById('res-conseil').textContent=d.info.conseil;const p=d.probabilites;setTimeout(()=>{setBar('healthy',p['Healthy']);setBar('powdery',p['Powdery']);setBar('rust',p['Rust'])},100);document.getElementById('result').style.display='block';document.getElementById('result').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function setBar(k,v){document.getElementById('prob-'+k).textContent=v.toFixed(1)+'%';document.getElementById('bar-'+k).style.width=v+'%'}
+function showError(m){const b=document.getElementById('error-box');b.textContent='⚠️ '+m;b.style.display='block'}
+</script>
+</body>
+</html>
